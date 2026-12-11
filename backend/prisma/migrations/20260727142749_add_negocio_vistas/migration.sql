@@ -1,0 +1,2 @@
+-- AlterTable
+ALTER TABLE `Negocio` ADD COLUMN `vistas` INTEGER NOT NULL DEFAULT 0;

@@ -1,0 +1,200 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum PlanActual {
+  free
+  mensual
+  anual
+  bajo_demanda
+}
+
+enum Plataforma {
+  instagram
+  facebook
+  whatsapp
+  booking
+  airbnb
+  sitio_web
+  otro
+}
+
+enum EstadoCompra {
+  pendiente
+  pagada
+  fallida
+  cortesia
+}
+
+enum EstadoDiaPublicado {
+  activo
+  vencido
+}
+
+model Ciudad {
+  id       String @id @default(uuid()) @db.VarChar(36)
+  nombre   String @db.VarChar(120)
+  region   String @db.VarChar(120)
+
+  negocios Negocio[]
+}
+
+model Categoria {
+  id     String @id @default(uuid()) @db.VarChar(36)
+  nombre String @db.VarChar(120)
+  icono  String @db.VarChar(120)
+
+  negocios Negocio[]
+}
+
+model Negocio {
+  id            String     @id @default(uuid()) @db.VarChar(36)
+  ciudad_id     String     @db.VarChar(36)
+  categoria_id  String     @db.VarChar(36)
+  nombre        String     @db.VarChar(200)
+  descripcion   String?    @db.Text
+  direccion     String?    @db.VarChar(255)
+  email         String     @unique @db.VarChar(255)
+  password_hash String     @db.VarChar(255)
+  telefono      String?    @db.VarChar(50)
+  verificado    Boolean    @default(false)
+  plan_actual   PlanActual @default(free)
+  vistas        Int        @default(0)
+  logo_url      String?    @db.VarChar(500)
+  banner_url    String?    @db.VarChar(500)
+  latitud       Float?
+  longitud      Float?
+  creado_en     DateTime   @default(now())
+
+  ciudad     Ciudad          @relation(fields: [ciudad_id], references: [id])
+  categoria  Categoria       @relation(fields: [categoria_id], references: [id])
+  horarios   Horario[]
+  enlaces    EnlaceNegocio[]
+  compras    Compra[]
+  diasPublicados DiaPublicado[]
+  resenas    Resena[]
+  favoritos  Favorito[]
+  fotos      FotoNegocio[]
+
+  @@index([ciudad_id])
+  @@index([categoria_id])
+}
+
+model Horario {
+  id            String @id @default(uuid()) @db.VarChar(36)
+  negocio_id    String @db.VarChar(36)
+  dia_semana    Int    @db.TinyInt
+  hora_apertura String @db.VarChar(5)
+  hora_cierre   String @db.VarChar(5)
+
+  negocio Negocio @relation(fields: [negocio_id], references: [id], onDelete: Cascade)
+
+  @@index([negocio_id])
+}
+
+model EnlaceNegocio {
+  id         String     @id @default(uuid()) @db.VarChar(36)
+  negocio_id String     @db.VarChar(36)
+  plataforma Plataforma
+  url        String     @db.VarChar(500)
+
+  negocio Negocio @relation(fields: [negocio_id], references: [id], onDelete: Cascade)
+
+  @@index([negocio_id])
+}
+
+// Fase 4 / plan pagado: galería de fotos del local. Logo y banner viven
+// directo en Negocio (uno solo cada uno); las fotos son una lista abierta.
+model FotoNegocio {
+  id         String   @id @default(uuid()) @db.VarChar(36)
+  negocio_id String   @db.VarChar(36)
+  url        String   @db.VarChar(500)
+  creado_en  DateTime @default(now())
+
+  negocio Negocio @relation(fields: [negocio_id], references: [id], onDelete: Cascade)
+
+  @@index([negocio_id])
+}
+
+model Compra {
+  id               String       @id @default(uuid()) @db.VarChar(36)
+  negocio_id       String       @db.VarChar(36)
+  monto_total_clp  Int
+  pasarela         String?      @db.VarChar(50)
+  estado           EstadoCompra @default(pendiente)
+  fecha_compra     DateTime     @default(now())
+
+  negocio        Negocio        @relation(fields: [negocio_id], references: [id], onDelete: Cascade)
+  diasPublicados DiaPublicado[]
+
+  @@index([negocio_id])
+}
+
+model DiaPublicado {
+  id         String             @id @default(uuid()) @db.VarChar(36)
+  negocio_id String             @db.VarChar(36)
+  compra_id  String             @db.VarChar(36)
+  fecha      DateTime           @db.Date
+  estado     EstadoDiaPublicado @default(activo)
+
+  negocio Negocio @relation(fields: [negocio_id], references: [id], onDelete: Cascade)
+  compra  Compra  @relation(fields: [compra_id], references: [id], onDelete: Cascade)
+
+  @@index([negocio_id])
+  @@index([compra_id])
+  @@index([fecha])
+}
+
+model Usuario {
+  id     String @id @default(uuid()) @db.VarChar(36)
+  nombre String @db.VarChar(150)
+  email  String @unique @db.VarChar(255)
+
+  resenas   Resena[]
+  favoritos Favorito[]
+}
+
+model Resena {
+  id          String @id @default(uuid()) @db.VarChar(36)
+  negocio_id  String @db.VarChar(36)
+  usuario_id  String @db.VarChar(36)
+  puntaje     Int    @db.TinyInt
+  comentario  String? @db.Text
+
+  negocio Negocio @relation(fields: [negocio_id], references: [id], onDelete: Cascade)
+  usuario Usuario @relation(fields: [usuario_id], references: [id], onDelete: Cascade)
+
+  @@index([negocio_id])
+  @@index([usuario_id])
+}
+
+model Favorito {
+  usuario_id String @db.VarChar(36)
+  negocio_id String @db.VarChar(36)
+
+  usuario Usuario @relation(fields: [usuario_id], references: [id], onDelete: Cascade)
+  negocio Negocio @relation(fields: [negocio_id], references: [id], onDelete: Cascade)
+
+  @@id([usuario_id, negocio_id])
+  @@index([negocio_id])
+}
+
+// Slides del carrusel promocional del home, administrables desde /admin.
+model Banner {
+  id         String   @id @default(uuid()) @db.VarChar(36)
+  titulo     String   @db.VarChar(200)
+  subtitulo  String?  @db.VarChar(300)
+  imagen_url String?  @db.VarChar(500)
+  cta_texto  String   @db.VarChar(100)
+  cta_link   String   @db.VarChar(300)
+  orden      Int      @default(0)
+  activo     Boolean  @default(true)
+  creado_en  DateTime @default(now())
+
+  @@index([activo, orden])
+}
